@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}First-run setup{% endblock %}
+{% block shell %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="brand">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13h4l3-7 4 12 3-8 2 3h4"/></svg></span>
+      <span><span class="brand-name">Welcome to QuantPulse</span><br><span class="brand-sub">Create the administrator account</span></span>
+    </div>
+    <form method="post" action="{{ url_for('auth_ui.setup') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="username">Admin username</label><input id="username" name="username" type="text" autocomplete="username" minlength="3" maxlength="40" required autofocus></div>
+      <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+        <span class="field-hint">At least 8 characters, letters plus digits or symbols.</span></div>
+      <div class="field"><label for="confirm">Confirm password</label><input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
+      {% if error %}<div class="error-text" role="alert">{{ error }}</div>{% endif %}
+      <button class="btn btn-primary" type="submit">Create admin &amp; continue</button>
+      <p class="tiny faint">This page only works from the computer running the app and only until the first user exists.</p>
+    </form>
+  </div>
+</div>
+{% endblock %}

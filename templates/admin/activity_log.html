@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Activity Log{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1 class="page-title">Activity log</h1><p class="page-sub">Audit trail of every write: logins, refreshes, configuration changes, paper orders.</p></div>
+  <div class="page-actions"><a class="btn btn-sm" id="csv-link" href="/api/v1/activity?format=csv&amp;limit=1000">Export CSV</a></div>
+</div>
+<section class="card">
+  <div class="row mb-sm">
+    <div class="field"><label for="f-user">User</label><input id="f-user" type="search" placeholder="username"></div>
+    <div class="field"><label for="f-action">Action starts with</label><input id="f-action" type="search" placeholder="e.g. paper. or config."></div>
+  </div>
+  <div class="table-wrap"><table class="data-table" id="act-table">
+    <thead><tr><th>Time (IST)</th><th>User</th><th>Action</th><th>Target</th><th>Status</th><th>IP</th></tr></thead><tbody></tbody></table></div>
+  <div class="pager"><span id="pg-info"></span><button class="btn btn-sm" id="pg-prev" type="button">Previous</button><button class="btn btn-sm" id="pg-next" type="button">Next</button></div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/activity_log.js') }}?v={{ cache_buster }}"></script>{% endblock %}

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ app_name }}{% endblock %} &middot; {{ app_name }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <script src="{{ url_for('static', filename='js/theme.js') }}?v={{ cache_buster }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}?v={{ cache_buster }}">
+</head>
+<body>
+{% set perms = permissions or [] %}
+{% macro nav(page, href, label, icon) -%}
+  <a class="nav-link {% if active_page == page %}active{% endif %}" href="{{ href }}" {% if active_page == page %}aria-current="page"{% endif %}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon|safe }}</svg>{{ label }}</a>
+{%- endmacro %}
+{% block shell %}
+<div class="app">
+  <aside class="sidebar" aria-label="Main navigation">
+    <a class="brand" href="{{ url_for('dashboard_ui.dashboard') }}">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13h4l3-7 4 12 3-8 2 3h4"/></svg></span>
+      <span><span class="brand-name">QuantPulse</span><br><span class="brand-sub">India &middot; NSE / BSE</span></span>
+    </a>
+    <nav>
+      <div class="nav-group">
+        <div class="nav-label">Markets</div>
+        {{ nav('dashboard', url_for('dashboard_ui.dashboard'), 'Dashboard', '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>') }}
+        {{ nav('market.analysis', url_for('dashboard_ui.market_analysis'), 'Deep Analysis', '<path d="M7 3v18M17 3v18"/><rect x="5" y="7" width="4" height="8" rx="1"/><rect x="15" y="9" width="4" height="6" rx="1"/>') }}
+        {{ nav('market.opening', url_for('dashboard_ui.market_opening'), 'Opening Bias', '<path d="M3 18h18M7 14a5 5 0 0 1 10 0M12 4v3M4.9 8.9l2.1 2.1M19.1 8.9 17 11"/>') }}
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Trading</div>
+        {{ nav('paper', url_for('dashboard_ui.paper_trading'), 'Paper Trading', '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12h2M3 10h18"/>') }}
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Settings</div>
+        {% if 'config.view' in perms or role == 'admin' %}{{ nav('config', url_for('dashboard_ui.config_page'), 'Configuration', '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>') }}{% endif %}
+        {% if 'admin.users' in perms or role == 'admin' %}{{ nav('admin.users', url_for('dashboard_ui.admin_users'), 'Users', '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/>') }}{% endif %}
+        {% if 'admin.activity' in perms or role == 'admin' %}{{ nav('admin.activity', url_for('dashboard_ui.admin_activity'), 'Activity Log', '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>') }}{% endif %}
+        {{ nav('help', url_for('dashboard_ui.help_page'), 'Help & Method', '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5M12 17.5h.01"/>') }}
+      </div>
+    </nav>
+    <div class="sidebar-foot">v{{ app_version }} &middot; paper trading only &middot; not investment advice</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn btn-ghost btn-icon menu-btn" id="menu-btn" type="button" aria-label="Open menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <span id="market-badge" class="pill pill-neutral"><span class="dot"></span>&hellip;</span>
+        <span id="updated-ago" class="badge-lat"></span>
+      </div>
+      <div class="topbar-right">
+        <div class="clock" aria-live="off"><span class="clock-time" id="clock-time">--:--:-- IST</span><span class="clock-date" id="clock-date"></span></div>
+        <label class="sr-only" for="provider-select">Market data provider</label>
+        <select id="provider-select" class="provider-select" title="Market data provider">
+          <option value="free">Free Source (Auto)</option>
+          <option value="dhan">DhanHQ API (Fast Sync)</option>
+        </select>
+        <span id="source-pill" class="pill pill-info"><span class="dot"></span>LIVE: &hellip;</span>
+        <span id="latency-badge" class="badge-lat" title="Last upstream latency"></span>
+        <label class="toggle" title="Auto-refresh live quotes"><input type="checkbox" id="auto-toggle"><span class="track"></span>Auto</label>
+        <button class="btn btn-primary" id="refresh-btn" type="button" title="Fetch fresh data and re-run every model (Alt+R)">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></span><span class="lbl">Refresh</span>
+        </button>
+        <button class="btn btn-ghost btn-icon" id="theme-toggle" type="button" aria-label="Toggle light / dark theme">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+        <form method="post" action="{{ url_for('auth_ui.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-ghost btn-sm" type="submit" title="Sign out">{{ username }} &middot; Sign out</button>
+        </form>
+      </div>
+      <div class="refresh-track" id="refresh-track"><span></span></div>
+    </header>
+    <main class="content" id="content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}
+<div id="toast-root" aria-live="polite"></div>
+<script type="application/json" id="app-config">{{ (app_config or {})|tojson }}</script>
+<script src="{{ url_for('static', filename='js/portal.js') }}?v={{ cache_buster }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}?v={{ cache_buster }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

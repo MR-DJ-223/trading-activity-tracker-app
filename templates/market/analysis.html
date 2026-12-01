@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Deep Analysis{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Deep Analysis &middot; <span id="a-name">{{ symbol }}</span></h1>
+    <p class="page-sub" id="a-sub">Every model, level and probability for one index.</p>
+  </div>
+  <div class="page-actions">
+    <div class="seg" id="sym-tabs" role="tablist" data-current="{{ symbol }}"></div>
+  </div>
+</div>
+
+<div id="a-empty" class="card hidden"><p class="muted">No analysis for this symbol yet - press <b>Refresh</b>. (Add it under Configuration &rarr; Symbols analysed on refresh if it is not selected.)</p></div>
+
+<div id="a-body">
+<section class="stats-grid" id="a-stats"></section>
+
+<section class="card mt">
+  <div class="card-head">
+    <div><h2 class="card-title">Intraday chart (5-min) with confluence zones</h2>
+      <div class="legend mt-sm"><span><i class="line c1"></i>EMA 9</span><span><i class="line c2"></i>EMA 21</span><span><i class="line c4"></i><span id="vwap-lab">VWAP</span> &plusmn;1/2&sigma;</span><span><i class="s-up"></i>support zone</span><span><i class="s-down"></i>resistance zone</span></div></div>
+    <div class="chart-controls">
+      <label class="toggle"><input type="checkbox" id="t-zones" checked><span class="track"></span>Zones</label>
+      <label class="toggle"><input type="checkbox" id="t-vwap" checked><span class="track"></span>VWAP</label>
+      <label class="toggle"><input type="checkbox" id="t-ema" checked><span class="track"></span>EMA</label>
+      <label class="toggle"><input type="checkbox" id="t-piv" checked><span class="track"></span>Pivots</label>
+    </div>
+  </div>
+  <div class="chart" id="a-chart"></div>
+  <div class="card-foot" id="a-chart-foot"></div>
+</section>
+
+<div class="grid grid-2 mt">
+  <section class="card">
+    <div class="card-head"><div><h2 class="card-title">4-step pre-trade pipeline</h2><div class="card-sub">pivots &rarr; option chain &rarr; volatility/trend &rarr; plan &amp; breakeven</div></div><span id="four-verdict"></span></div>
+    <div class="grid grid-2" id="four-steps"></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><div><h2 class="card-title">7-algorithm consensus</h2><div class="card-sub" id="algo-sub"></div></div><span id="algo-verdict"></span></div>
+    <div class="scorebar" id="algo-score"><span class="mid"></span><span class="mark"></span></div>
+    <div class="table-wrap mt-sm"><table class="data-table" id="algo-table">
+      <thead><tr><th>#</th><th>Algorithm</th><th>Signal</th><th>Reading</th><th class="right">Hit-rate (n)</th><th class="right">Weight</th></tr></thead><tbody></tbody></table></div>
+    <div class="table-wrap mt-sm"><table class="data-table" id="bucket-table">
+      <thead><tr><th>When consensus said&hellip;</th><th class="right">Bars</th><th class="right">Right 30 min later</th><th class="right">Avg move</th></tr></thead><tbody></tbody></table></div>
+    <div class="card-foot" id="calib-foot"></div>
+  </section>
+</div>
+
+<div class="grid grid-2 mt">
+  <section class="card">
+    <div class="card-head"><div><h2 class="card-title">Confluence zones</h2><div class="card-sub" id="zones-sub"></div></div></div>
+    <div class="table-wrap"><table class="data-table" id="zone-table">
+      <thead><tr><th>Zone</th><th>Type</th><th>Strength</th><th class="right">Distance</th><th class="right">Touch prob.</th><th>Methods</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><div><h2 class="card-title">Pivot levels</h2><div class="card-sub" id="piv-sub"></div></div>
+      <div class="seg" id="piv-tabs"><button type="button" data-p="daily" aria-pressed="true">Daily</button><button type="button" data-p="weekly" aria-pressed="false">Weekly</button><button type="button" data-p="monthly" aria-pressed="false">Monthly</button></div></div>
+    <div class="table-wrap"><table class="data-table" id="piv-table"><thead></thead><tbody></tbody></table></div>
+    <dl class="kv mt" id="profile-kv"></dl>
+  </section>
+</div>
+
+<section class="card mt" id="opt-card">
+  <div class="card-head"><div><h2 class="card-title">Options analytics</h2><div class="card-sub" id="opt-sub"></div></div><span id="opt-bias"></span></div>
+  <div class="stats-grid" id="opt-stats"></div>
+  <div class="grid grid-2 mt">
+    <div>
+      <div class="row between"><div class="legend"><span><i class="c1"></i>Call OI (resistance)</span><span><i class="c2"></i>Put OI (support)</span></div>
+        <div class="seg" id="oi-mode"><button type="button" data-m="oi" aria-pressed="true">Open interest</button><button type="button" data-m="chg" aria-pressed="false">Change in OI</button></div></div>
+      <div class="chart mt-sm" id="oi-chart"></div>
+    </div>
+    <div>
+      <div class="legend"><span><i class="c1"></i>Net long gamma (calls)</span><span><i class="c2"></i>Net short gamma (puts)</span><span class="faint">Rs cr per 1% move, dealer convention</span></div>
+      <div class="chart mt-sm" id="gex-chart"></div>
+    </div>
+  </div>
+  <div class="grid grid-2 mt">
+    <div>
+      <div class="legend"><span><i class="line c1"></i>Call IV</span><span><i class="line c2"></i>Put IV</span></div>
+      <div class="chart mt-sm" id="smile-chart"></div>
+    </div>
+    <div class="note" id="buildup-notes"></div>
+  </div>
+  <div class="table-wrap mt"><table class="data-table" id="greeks-table">
+    <thead><tr><th class="right">Call &Delta;</th><th class="right">&Gamma;</th><th class="right">&Theta;/day</th><th class="right">Vega</th><th class="right">IV</th><th class="right">Call</th><th class="center">Strike</th><th class="right">Put</th><th class="right">IV</th><th class="right">Vega</th><th class="right">&Theta;/day</th><th class="right">Put &Delta;</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<div class="grid grid-3 mt">
+  <section class="card"><div class="card-head"><h2 class="card-title">Volatility</h2></div><dl class="kv" id="vol-kv"></dl></section>
+  <section class="card"><div class="card-head"><h2 class="card-title">Market regime</h2><span id="regime-pill"></span></div><dl class="kv" id="reg-kv"></dl><div id="hmm-block" class="mt"></div></section>
+  <section class="card"><div class="card-head"><h2 class="card-title">Next-session models</h2><span id="ns-pill"></span></div><div id="ns-block"></div></section>
+</div>
+
+<section class="card mt"><div class="card-head"><h2 class="card-title">Data provenance &amp; warnings</h2></div><div id="prov-block" class="stack"></div></section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/analysis.js') }}?v={{ cache_buster }}"></script>{% endblock %}

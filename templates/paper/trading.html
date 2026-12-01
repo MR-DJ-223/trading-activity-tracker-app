@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Paper Trading{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Paper Trading</h1>
+    <p class="page-sub">Simulated fills at live bid/ask with slippage, exact STT / exchange / SEBI / stamp / GST, multi-leg averaging. No real orders are ever sent.</p>
+  </div>
+  <div class="page-actions">
+    <span class="pill pill-neutral" id="pf-age"></span>
+    <button class="btn btn-danger btn-sm" id="reset-btn" type="button" {% if 'paper.manage' not in (permissions or []) and role != 'admin' %}disabled{% endif %}>Reset account</button>
+  </div>
+</div>
+
+<section class="stats-grid" id="pf-tiles"></section>
+
+<div class="grid grid-3 mt">
+  <section class="card" id="ticket">
+    <div class="card-head"><h2 class="card-title">Order ticket</h2><span class="pill pill-info" id="tk-lot">lot &mdash;</span></div>
+    <form id="tk-form" class="stack" autocomplete="off">
+      <div class="row">
+        <div class="field flex-1"><label for="tk-symbol">Index</label><select id="tk-symbol"></select></div>
+        <div class="field"><span class="field-label">Segment</span><div class="seg" id="tk-seg"><button type="button" data-v="OPTIDX" aria-pressed="true">Options</button><button type="button" data-v="FUTIDX" aria-pressed="false">Futures</button></div></div>
+      </div>
+      <div class="row">
+        <div class="field flex-1"><label for="tk-expiry">Expiry</label><select id="tk-expiry"></select></div>
+        <div class="field flex-1 opt-only"><label for="tk-strike">Strike</label><select id="tk-strike"></select></div>
+      </div>
+      <div class="row">
+        <div class="field opt-only"><span class="field-label">Type</span><div class="seg" id="tk-opt"><button type="button" data-v="CE" aria-pressed="true">CE</button><button type="button" data-v="PE" aria-pressed="false">PE</button></div></div>
+        <div class="field"><span class="field-label">Side</span><div class="seg" id="tk-side"><button type="button" class="buy" data-v="BUY" aria-pressed="true">BUY</button><button type="button" class="sell" data-v="SELL" aria-pressed="false">SELL</button></div></div>
+        <div class="field flex-1"><label for="tk-lots">Lots</label><input id="tk-lots" type="number" min="1" step="1" value="1"></div>
+      </div>
+      <div class="row">
+        <div class="field flex-1"><label for="tk-type">Order type</label><select id="tk-type"><option>MARKET</option><option>LIMIT</option><option>SL-M</option><option>SL</option></select></div>
+        <div class="field flex-1 hidden" id="f-limit"><label for="tk-limit">Limit price</label><input id="tk-limit" type="number" step="0.05" min="0"></div>
+        <div class="field flex-1 hidden" id="f-trigger"><label for="tk-trigger">Trigger price</label><input id="tk-trigger" type="number" step="0.05" min="0"></div>
+      </div>
+      <div class="row">
+        <div class="field"><span class="field-label">Fill price</span><div class="seg" id="tk-mode"><button type="button" data-v="live" aria-pressed="true">Live market</button><button type="button" data-v="manual" aria-pressed="false">Manual (journal)</button></div></div>
+        <div class="field flex-1 hidden" id="f-manual"><label for="tk-manual">Your broker fill price</label><input id="tk-manual" type="number" step="0.05" min="0"></div>
+      </div>
+      <div class="note" id="tk-quote">Select a contract to see its live quote.</div>
+      <div class="note" id="tk-cost"></div>
+      <button class="btn btn-buy w-full" type="submit" id="tk-submit" {% if 'paper.trade' not in (permissions or []) and role != 'admin' %}disabled title="Needs paper.trade permission"{% endif %}>Place order</button>
+    </form>
+  </section>
+  <section class="card span-2">
+    <div class="card-head"><div><h2 class="card-title">Option chain</h2><div class="card-sub" id="ch-sub">click a price to load it into the ticket</div></div><span id="ch-pcr"></span></div>
+    <div class="table-wrap"><table class="data-table" id="ch-table">
+      <thead><tr><th class="right">OI</th><th class="right">&Delta;OI</th><th class="right">IV</th><th class="right">Bid</th><th class="right">Ask</th><th class="right">Call LTP</th><th class="center">Strike</th><th class="right">Put LTP</th><th class="right">Bid</th><th class="right">Ask</th><th class="right">IV</th><th class="right">&Delta;OI</th><th class="right">OI</th></tr></thead>
+      <tbody></tbody></table></div>
+  </section>
+</div>
+
+<section class="card mt">
+  <div class="card-head"><h2 class="card-title">Open positions</h2><span class="card-sub">marked at the exit side of the book (bid for longs, ask for shorts), net of estimated exit charges</span></div>
+  <div class="table-wrap"><table class="data-table" id="pos-table">
+    <thead><tr><th>Contract</th><th class="right">Net qty</th><th class="right">Avg</th><th class="right">Mark</th><th class="right">Unrealized</th><th class="right">Exit cost</th><th class="right">Net MTM</th><th class="right">Charges paid</th><th></th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<div class="grid grid-2 mt">
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">Orders</h2><div class="seg" id="ord-filter"><button type="button" data-v="OPEN,TRIGGER_PENDING" aria-pressed="true">Pending</button><button type="button" data-v="" aria-pressed="false">All</button></div></div>
+    <div class="table-wrap"><table class="data-table" id="ord-table">
+      <thead><tr><th>Time</th><th>Contract</th><th>Side</th><th>Type</th><th class="right">Lots</th><th class="right">Price</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">Trade ledger</h2></div>
+    <div class="table-wrap"><table class="data-table" id="trd-table">
+      <thead><tr><th>Time</th><th>Contract</th><th>Side</th><th class="right">Qty</th><th class="right">Price</th><th class="right">Value</th><th class="right">Charges</th><th class="right">Realized</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</div>
+
+<div class="grid grid-2 mt">
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">Performance (closed positions, net of all charges)</h2></div>
+    <div class="stats-grid" id="perf-tiles"></div>
+    <div class="chart mt" id="eq-chart"></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">Closed positions</h2></div>
+    <div class="table-wrap"><table class="data-table" id="closed-table">
+      <thead><tr><th>Closed</th><th>Contract</th><th class="right">Bought</th><th class="right">Sold</th><th class="right">Gross</th><th class="right">Charges</th><th class="right">Net</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/paper.js') }}?v={{ cache_buster }}"></script>{% endblock %}

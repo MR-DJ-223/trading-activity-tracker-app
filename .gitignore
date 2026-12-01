@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments (created by setup_env.py)
+.venv/
+venv/
+env/
+
+# Secrets - NEVER commit (Dhan token lives here)
+.env
+.env.*
+!.env.example
+
+# Local data, caches, logs
+data/*.db
+data/*.db-*
+data/*.sqlite*
+data/cache/
+data/backups/
+data/.flask_secret
+logs/
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/

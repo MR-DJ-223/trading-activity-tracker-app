@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Help &amp; Methodology{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1 class="page-title">Help &amp; methodology</h1><p class="page-sub">What every number means, where it comes from and how much to trust it.</p></div>
+</div>
+
+<div class="note warn mb-sm"><b>Read this first.</b> No model predicts markets with certainty. Every forecast here is a probability with a measured out-of-sample track record shown next to it. Use it as decision support alongside your own risk management. The app never places real orders.</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <h2 class="card-title">Daily workflow</h2>
+    <ol class="small">
+      <li><b>08:30-09:10 IST</b> - press <b>Refresh</b>. GIFT Nifty, Asian opens and US futures are all live: the opening-gap forecast is at its sharpest.</li>
+      <li>Read <b>Opening Bias</b>: P(gap-up / flat / gap-down), expected open and 68% range.</li>
+      <li>After 09:30 refresh again: the 15-min opening range (Algo 7) is formed and intraday algos have data.</li>
+      <li>Use <b>Deep Analysis</b> zones (with touch probabilities) for entries, stops and targets; the 4-step plan shows the exact breakeven after charges.</li>
+      <li>Practise the plan in <b>Paper Trading</b> with realistic fills and charges; review win rate, profit factor and drawdown.</li>
+    </ol>
+    <p class="small muted">Keyboard: <code>Alt + R</code> refresh. The Auto toggle polls live quotes every N seconds (Configuration).</p>
+  </section>
+  <section class="card">
+    <h2 class="card-title">Data sources</h2>
+    <ul class="small">
+      <li><b>NSE</b> (public JSON): index quotes, breadth, P/E and dividend yield; option chain v3 (OI, change in OI, IV, bid/ask); GIFT Nifty (marketStatus); NIFTY futures; FII/DII cash; participant-wise F&amp;O OI; trading holidays.</li>
+      <li><b>BSE</b>: SENSEX quote; SENSEX option chain (best effort - BSE throttles automated access; Dhan is the reliable source).</li>
+      <li><b>Yahoo Finance</b>: 5-minute and daily candles; 5-year history of global cues (S&amp;P 500, NASDAQ, Dow, CBOE VIX, Nikkei, Hang Seng, KOSPI, USD/INR, Brent, Gold, US10Y, DXY, US futures).</li>
+      <li><b>DhanHQ v2</b> (optional): quotes, candles and option chain with greeks. Automatic fallback to free sources on any error, then to the last stored snapshot (marked CACHED).</li>
+      <li>Daily bars are reconciled with the exchange's own session OHLC, because free daily feeds often lag a session.</li>
+    </ul>
+  </section>
+</div>
+
+<section class="card mt">
+  <h2 class="card-title">Opening-gap model</h2>
+  <div class="grid grid-3 mt-sm small">
+    <div><b>1. Global-cue regression.</b> Ridge regression of the index gap (open / previous close - 1) on information known strictly before 09:15 IST: US close-to-close returns (S&amp;P 500, NASDAQ, CBOE VIX, USD/INR, Brent) since the last Indian close, and Asian opening gaps (Nikkei, Hang Seng, KOSPI). Timezone-aligned to avoid look-ahead, winsorised, refit every 21 sessions on a rolling 1000-session window, lambda chosen on a time-ordered validation split. Out-of-sample R<sup>2</sup>, hit-rate, MAE and Brier are shown.</div>
+    <div><b>2. GIFT Nifty.</b> GIFT futures vs the like-for-like reference: the NSE NIFTY futures price for the same expiry, else the put-call-parity forward from the option chain, else cost-of-carry. One day of carry is added back. Applied to SENSEX / BANKNIFTY through their historical gap beta to NIFTY.</div>
+    <div><b>3. Fusion.</b> Both estimates are Gaussian; they are combined by inverse-variance weighting. If they disagree more than their errors allow, sigma is widened by the Birge ratio. P(up) = 1 - &Phi;((flat - &mu;)/&sigma;); the bias score is 100 &times; (P(up) - P(down)). The overall gauge adds 20% of an institutional sentiment overlay (FII futures positioning and change, FII/DII cash, PCR, VIX change, breadth, max pain).</div>
+  </div>
+</section>
+
+<div class="grid grid-2 mt">
+  <section class="card small">
+    <h2 class="card-title">Support &amp; resistance</h2>
+    <ul>
+      <li>Classic, Fibonacci, Camarilla (H1-H5/L1-L5), Woodie and DeMark pivots - daily, weekly and monthly - plus the Central Pivot Range (narrow CPR = trending day).</li>
+      <li>Volume profile (POC, VAH, VAL with a 70% value area); a time-at-price (TPO) profile when the index feed has no volume.</li>
+      <li>Swing highs/lows clustered with Gaussian kernel density estimation (bandwidth &asymp; 0.6 &times; ATR, recency-weighted).</li>
+      <li>Option walls (top call / put OI), max pain, dealer gamma flip.</li>
+      <li>All levels are merged into confluence zones; strength rewards weight and independent methods. Touch probability uses the reflection principle for Brownian motion with drift.</li>
+    </ul>
+  </section>
+  <section class="card small">
+    <h2 class="card-title">Signals &amp; models</h2>
+    <ul>
+      <li>7 algorithms on 5-minute bars: EMA ribbon + slope, VWAP/TWAP sigma bands, Wilder RSI + signal, MACD histogram acceleration, linear-regression slope &amp; R<sup>2</sup>, Bollinger bandwidth expansion, 15-min ORB + return Z-score. Weighted consensus maps to STRONG BUY ... STRONG SELL.</li>
+      <li>The same code is replayed over ~60 sessions to measure each verdict's hit-rate 30 minutes later (shown next to every signal). Adaptive weights can use these measured edges.</li>
+      <li>4-step pipeline: pivots &amp; structure, PCR/OI, ADX/ATR/VIX regime, strike/stop/target with exact breakeven.</li>
+      <li>Regime: Hurst exponent, Lo-MacKinlay variance ratio, Kalman local-linear trend, 3-state Gaussian HMM (Baum-Welch, filtered probabilities).</li>
+      <li>Volatility: close-to-close, Parkinson, Garman-Klass, Rogers-Satchell, Yang-Zhang, GARCH(1,1) by maximum likelihood, VIX-implied move, variance risk premium.</li>
+      <li>Options: Black-Scholes-Merton greeks, Brent implied-volatility solver, IV smile, parity forward, straddle-implied expected move.</li>
+    </ul>
+  </section>
+</div>
+
+<section class="card mt small">
+  <h2 class="card-title">Paper-trading costs (defaults, editable)</h2>
+  <p>Brokerage Rs 20 per executed order &middot; STT 0.15% of option sell premium / 0.05% of futures sell value (from 1 April 2026) &middot; exchange transaction 0.03503% (NSE) / 0.0325% (BSE) of option turnover &middot; SEBI Rs 10 per crore &middot; stamp duty 0.003% of buy value &middot; GST 18% on brokerage + exchange + SEBI. STT and stamp are rounded to the rupee. Example: 15 lots @ 268 + 5 lots @ 230 of SENSEX (lot 20), exit 300 &rarr; gross Rs 16,600.00, charges Rs 339.74, net Rs 16,260.26.</p>
+  <p class="muted">Market orders fill at the ask (buy) / bid (sell) plus configurable slippage and a depth-impact term when the order exceeds the top-of-book quantity. Limit orders rest until the book crosses; SL-M / SL trigger on LTP. Margin for shorts and futures is an approximation (~13% of notional).</p>
+</section>
+{% endblock %}

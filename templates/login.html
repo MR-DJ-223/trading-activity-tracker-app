@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block shell %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="brand">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13h4l3-7 4 12 3-8 2 3h4"/></svg></span>
+      <span><span class="brand-name">QuantPulse India</span><br><span class="brand-sub">Quant analytics &middot; NIFTY &middot; SENSEX</span></span>
+    </div>
+    <form method="post" action="{{ url_for('auth_ui.login') }}" autocomplete="on">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="field"><label for="username">Username</label><input id="username" name="username" type="text" autocomplete="username" required autofocus></div>
+      <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+      {% if error %}<div class="error-text" role="alert">{{ error }}</div>{% endif %}
+      <button class="btn btn-primary" type="submit">Sign in</button>
+      <p class="tiny faint">Market analytics for research and paper trading. Not investment advice.</p>
+    </form>
+  </div>
+</div>
+{% endblock %}

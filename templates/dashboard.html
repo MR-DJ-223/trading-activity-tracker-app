@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Market Pulse</h1>
+    <p class="page-sub">Live indices, next-session opening bias, 7-algo consensus, confluence levels and institutional flows.</p>
+  </div>
+  <div class="page-actions">
+    <span class="pill pill-neutral" id="dash-age" title="When the last full analysis ran">analysis &mdash;</span>
+    <span class="pill pill-neutral" id="dash-source">source &mdash;</span>
+  </div>
+</div>
+
+<section class="stats-grid" id="quote-tiles" aria-label="Live index quotes"></section>
+
+<section class="card mt hidden" id="empty-state">
+  <div class="card-head"><h2 class="card-title">No analysis yet</h2></div>
+  <p class="muted">Press <b>Refresh</b> (top right) to fetch live data from NSE / BSE / global markets and run every model.
+    The first run downloads 5 years of history and takes ~10-20 seconds.</p>
+</section>
+
+<div class="grid grid-3 mt">
+  <section class="card span-2">
+    <div class="card-head">
+      <div><h2 class="card-title">Opening bias</h2><div class="card-sub" id="open-sub">next session</div></div>
+      <a class="btn btn-sm" href="{{ url_for('dashboard_ui.market_opening') }}">Model details</a>
+    </div>
+    <div class="grid grid-2" id="open-cards"></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">GIFT Nifty &amp; flows</h2><span class="card-sub" id="gift-age"></span></div>
+    <div id="gift-block"><div class="skeleton">&nbsp;</div></div>
+  </section>
+</div>
+
+<div class="grid grid-2 mt">
+  <section class="card">
+    <div class="card-head">
+      <div><h2 class="card-title">Consensus &middot; 7 algorithms + 4-step pipeline</h2><div class="card-sub">5-minute bars; measured hit-rate from the last ~60 sessions</div></div>
+      <a class="btn btn-sm" href="{{ url_for('dashboard_ui.market_analysis') }}">Deep analysis</a>
+    </div>
+    <div id="consensus-rows"></div>
+  </section>
+  <section class="card">
+    <div class="card-head">
+      <div><h2 class="card-title">Key levels</h2><div class="card-sub">confluence of pivots, profile, KDE swings, OI walls, max pain &amp; gamma flip</div></div>
+      <div class="seg" id="lvl-tabs" role="tablist"></div>
+    </div>
+    <div id="lvl-ladder" class="ladder"></div>
+    <div class="table-wrap mt-sm"><table class="data-table" id="lvl-table">
+      <thead><tr><th>Zone</th><th>Type</th><th class="right">Strength</th><th class="right">Distance</th><th class="right">Touch prob.</th></tr></thead>
+      <tbody></tbody></table></div>
+  </section>
+</div>
+
+<section class="card mt">
+  <div class="card-head"><div><h2 class="card-title">Global overnight cues</h2><div class="card-sub">feeds the walk-forward opening-gap regression</div></div><span class="card-sub" id="cues-age"></span></div>
+  <div class="cue-grid" id="cue-grid"></div>
+</section>
+
+<div class="grid grid-2 mt">
+  <section class="card">
+    <div class="card-head"><div><h2 class="card-title">Institutional positioning</h2><div class="card-sub">NSE participant-wise index futures &amp; options OI</div></div><span class="card-sub" id="part-date"></span></div>
+    <div class="table-wrap"><table class="data-table" id="part-table">
+      <thead><tr><th>Participant</th><th>Index fut. long %</th><th class="right">Net futures</th><th class="right">Change d/d</th><th class="right">Options net (C-P)</th></tr></thead>
+      <tbody></tbody></table></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">Data quality</h2></div>
+    <div id="dq-block" class="stack"></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}?v={{ cache_buster }}"></script>{% endblock %}

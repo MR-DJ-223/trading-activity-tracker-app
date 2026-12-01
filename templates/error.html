@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ title or 'Error' }}{% endblock %}
+{% block shell %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <p class="muted small">Error {{ code }}</p>
+    <h1 class="page-title">{{ title }}</h1>
+    <p class="muted">{{ message }}</p>
+    <div class="row"><a class="btn btn-primary" href="/">Go to dashboard</a><a class="btn" href="/login">Sign in</a></div>
+  </div>
+</div>
+{% endblock %}

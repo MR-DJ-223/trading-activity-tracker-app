@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Configuration{% endblock %}
+{% block content %}
+{% set can_manage = 'config.manage' in (permissions or []) or role == 'admin' %}
+<div class="page-head">
+  <div><h1 class="page-title">Configuration</h1><p class="page-sub">Data provider, DhanHQ credentials, contract specs, statutory cost rates, paper-trading realism and model settings.</p></div>
+  <div class="page-actions"><button class="btn btn-sm" id="health-btn" type="button">Check data sources</button></div>
+</div>
+{% if not can_manage %}<div class="note warn mb-sm">Read-only: you need the <b>config.manage</b> permission to change settings.</div>{% endif %}
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">Market data provider</h2><span id="prov-pill"></span></div>
+    <div class="stack">
+      <label class="step-card row between"><span><b>Free Source (Auto)</b><br><span class="small muted">NSE &amp; BSE official public endpoints (indices, option chain, GIFT Nifty, FII/DII, participant OI), Yahoo Finance for candles and global cues. No account needed.</span></span>
+        <input type="radio" name="provider" value="free" {% if not can_manage %}disabled{% endif %}></label>
+      <label class="step-card row between"><span><b>DhanHQ API (Fast Sync)</b><br><span class="small muted">Your Dhan Data API: low-latency quotes, intraday candles and option chain with greeks. Falls back to the free source automatically on any error.</span></span>
+        <input type="radio" name="provider" value="dhan" {% if not can_manage %}disabled{% endif %}></label>
+    </div>
+    <div class="table-wrap mt hidden" id="health-wrap"><table class="data-table" id="health-table"><thead><tr><th>Source</th><th>Status</th><th class="right">Latency</th><th>Details</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">DhanHQ credentials</h2><span id="dhan-pill"></span></div>
+    <p class="small muted">Generate an access token at web.dhan.co &rarr; Profile &rarr; Access DhanHQ APIs (needs the Data API plan). It is stored only in this machine's <code>.env</code> file (git-ignored), never in the database or logs. Used read-only: this app has no order-placement code.</p>
+    <form id="dhan-form" class="stack" autocomplete="off">
+      <div class="field"><label for="dhan-id">Client ID</label><input id="dhan-id" type="text" inputmode="numeric" placeholder="e.g. 1100012345" {% if not can_manage %}disabled{% endif %}><span class="field-hint" id="dhan-id-hint"></span></div>
+      <div class="field"><label for="dhan-token">Access token</label><input id="dhan-token" type="password" placeholder="paste the JWT access token" {% if not can_manage %}disabled{% endif %}><span class="field-hint" id="dhan-token-hint"></span></div>
+      <div class="row">
+        <button class="btn btn-primary" type="submit" {% if not can_manage %}disabled{% endif %}>Save</button>
+        <button class="btn" type="button" id="dhan-test" {% if not can_manage %}disabled{% endif %}>Test connection</button>
+        <button class="btn btn-danger" type="button" id="dhan-clear" {% if not can_manage %}disabled{% endif %}>Clear</button>
+      </div>
+      <div class="note hidden" id="dhan-result"></div>
+    </form>
+  </section>
+</div>
+
+<div id="settings-groups"></div>
+
+<section class="card mt">
+  <div class="card-head"><h2 class="card-title">Change my password</h2></div>
+  <form id="pw-form" class="form-grid" autocomplete="off">
+    <div class="field"><label for="pw-cur">Current password</label><input id="pw-cur" type="password" autocomplete="current-password" required></div>
+    <div class="field"><label for="pw-new">New password</label><input id="pw-new" type="password" autocomplete="new-password" minlength="8" required></div>
+    <div class="field"><span class="field-label">&nbsp;</span><button class="btn" type="submit">Update password</button></div>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/config.js') }}?v={{ cache_buster }}"></script>{% endblock %}

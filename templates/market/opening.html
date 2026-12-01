@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Opening Bias{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Opening Bias Model</h1>
+    <p class="page-sub" id="o-sub">Probability of a positive / flat / negative open, expected opening price and range.</p>
+  </div>
+  <div class="page-actions"><div class="seg" id="o-tabs" data-current="{{ symbol }}"></div></div>
+</div>
+<div id="o-empty" class="card hidden"><p class="muted">No opening forecast yet - press <b>Refresh</b>. For the sharpest forecast refresh between 08:30 and 09:10 IST, after Asian markets open and GIFT Nifty has traded.</p></div>
+<div id="o-body">
+<div id="o-note" class="note warn hidden mb-sm"></div>
+<div class="grid grid-3">
+  <section class="card">
+    <div class="card-head"><h2 class="card-title" id="o-title">Bias</h2><span id="o-dir"></span></div>
+    <div id="o-gauge"></div>
+    <div class="center verdict" id="o-label">&mdash;</div>
+    <dl class="kv mt-sm" id="o-kv"></dl>
+    <div class="segbar mt-sm" id="o-seg"></div>
+    <div class="legend mt-sm"><span><i class="s-down"></i>gap-down</span><span><i class="s-flat"></i>flat</span><span><i class="s-up"></i>gap-up</span></div>
+  </section>
+  <section class="card span-2">
+    <div class="card-head"><div><h2 class="card-title">Opening-gap distribution</h2><div class="card-sub" id="dist-sub"></div></div></div>
+    <div class="chart" id="o-dist"></div>
+    <div class="stats-grid mt-sm" id="o-tiles"></div>
+  </section>
+</div>
+<div class="grid grid-2 mt">
+  <section class="card">
+    <div class="card-head"><div><h2 class="card-title">How the forecast is built</h2><div class="card-sub">inverse-variance (Bayesian) fusion of independent estimates</div></div></div>
+    <div class="table-wrap"><table class="data-table" id="fusion-table"><thead><tr><th>Source</th><th class="right">Gap estimate</th><th class="right">1&sigma; error</th><th>Weight</th></tr></thead><tbody></tbody></table></div>
+    <div class="note mt-sm" id="fusion-note"></div>
+    <h3 class="mt small muted">GIFT Nifty indication</h3>
+    <dl class="kv mt-sm" id="gift-kv"></dl>
+  </section>
+  <section class="card">
+    <div class="card-head"><div><h2 class="card-title">Global-cue regression (walk-forward)</h2><div class="card-sub" id="reg-sub"></div></div></div>
+    <div class="stats-grid" id="reg-tiles"></div>
+    <h3 class="mt small muted">Today's drivers (contribution to the predicted gap, %)</h3>
+    <div class="chart mt-sm" id="reg-bars"></div>
+  </section>
+</div>
+<div class="grid grid-2 mt">
+  <section class="card">
+    <div class="card-head"><div><h2 class="card-title">Institutional sentiment overlay</h2><div class="card-sub">positioning &amp; flows, -1 bearish &hellip; +1 bullish (20% of the overall score)</div></div><span id="sent-score"></span></div>
+    <div class="chart" id="sent-bars"></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">Overnight global cues</h2></div>
+    <div class="table-wrap"><table class="data-table" id="cue-table"><thead><tr><th>Market</th><th class="right">Last</th><th class="right">Change</th><th>Session</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</div>
+<section class="card mt">
+  <div class="card-head"><div><h2 class="card-title">Live track record</h2><div class="card-sub">every pre-open forecast is journaled and graded against the actual 09:15 open</div></div></div>
+  <div class="stats-grid" id="tr-tiles"></div>
+  <div class="table-wrap mt-sm"><table class="data-table" id="tr-table"><thead><tr><th>Session</th><th class="right">Base close</th><th class="right">Predicted gap</th><th class="right">Predicted open</th><th class="right">Actual open</th><th class="right">Actual gap</th><th class="right">Error</th><th>Call</th><th>GIFT used</th></tr></thead><tbody></tbody></table></div>
+</section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/opening.js') }}?v={{ cache_buster }}"></script>{% endblock %}

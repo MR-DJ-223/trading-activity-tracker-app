@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1 class="page-title">Users &amp; permissions</h1><p class="page-sub">Roles: admin (everything), operator (view, refresh, paper trade), viewer (read-only). Fine-grained permissions override role defaults.</p></div>
+  <div class="page-actions"><button class="btn btn-primary" id="new-user" type="button">New user</button></div>
+</div>
+<section class="card">
+  <div class="table-wrap"><table class="data-table" id="users-table">
+    <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Permissions</th><th>Last login</th><th></th></tr></thead><tbody></tbody></table></div>
+</section>
+<script type="application/json" id="perm-data">{{ all_permissions|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/user_mgmt.js') }}?v={{ cache_buster }}"></script>{% endblock %}
