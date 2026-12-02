@@ -265,7 +265,9 @@ def _check_margin(acct: dict, o: dict, quote: dict) -> None:
     spot = _spot_for(o["symbol"])
     blocked = sum(_margin_estimate(p, _spot_for(p["symbol"]) if p["symbol"] != o["symbol"] else spot) for p in positions)
     open_keys = {p["contract_key"]: p["net_qty"] for p in positions}
-    for pend in dao.list_paper_orders(acct["id"], ["OPEN", "TRIGGER_PENDING"], 0, 200):
+    pend_res = dao.list_paper_orders(acct["id"], ["OPEN", "TRIGGER_PENDING"], 0, 200)
+    pend_items = pend_res.get("items", []) if isinstance(pend_res, dict) else pend_res
+    for pend in pend_items:
         net_q = open_keys.get(pend["contract_key"], 0)
         if (pend["side"] == "BUY" and net_q < 0) or (pend["side"] == "SELL" and net_q > 0):
             continue
