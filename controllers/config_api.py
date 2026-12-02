@@ -18,6 +18,8 @@ ROOT = "/api/v1/config"
 def get_config():
     out = config_service.settings_schema_for_ui()
     out["dhan"] = config_service.dhan_status()
+    out["upstox"] = config_service.upstox_status()
+    out["angelone"] = config_service.angelone_status()
     out["provider_labels"] = constants.PROVIDER_LABELS
     out["symbols"] = {s: {"name": v["name"], "dhan_id": v.get("dhan_id"), "strike_step": v.get("strike_step")}
                       for s, v in constants.SYMBOLS.items()}
@@ -45,7 +47,8 @@ def update_config():
 @api_enhanced_logger
 def provider_status():
     return jsonify({"provider": config_service.get_provider(), "labels": constants.PROVIDER_LABELS,
-                    "dhan": config_service.dhan_status(), "last": market_data_service.last_latency()}), HTTPStatus.OK
+                    "dhan": config_service.dhan_status(), "upstox": config_service.upstox_status(),
+                    "angelone": config_service.angelone_status(), "last": market_data_service.last_latency()}), HTTPStatus.OK
 
 
 @config_api.route(ROOT + "/provider", methods=["POST"])
@@ -119,3 +122,88 @@ def test_dhan():
 @api_enhanced_logger
 def sources_health():
     return jsonify(market_data_service.provider_health()), HTTPStatus.OK
+
+
+@config_api.route(ROOT + "/upstox", methods=["POST"])
+@session_or_api_key_required
+@permission_required(constants.PERM_CONFIG_MANAGE)
+@api_enhanced_logger
+@track_activity("config.upstox_credentials")
+def save_upstox():
+    b = request.get_json(silent=True) or {}
+    try:
+        status = config_service.save_upstox_credentials(b.get("access_token"), current_user() or "api")
+        market_data_service.clear_cache()
+        return jsonify(status), HTTPStatus.OK
+    except PermissionError as exc:
+        return jsonify({"message": str(exc)}), HTTPStatus.FORBIDDEN
+    except ValueError as exc:
+        return jsonify({"message": str(exc)}), HTTPStatus.BAD_REQUEST
+
+
+@config_api.route(ROOT + "/upstox", methods=["DELETE"])
+@session_or_api_key_required
+@permission_required(constants.PERM_CONFIG_MANAGE)
+@api_enhanced_logger
+@track_activity("config.upstox_clear")
+def clear_upstox():
+    try:
+        status = config_service.clear_upstox_credentials(current_user() or "api")
+        market_data_service.clear_cache()
+        return jsonify(status), HTTPStatus.OK
+    except PermissionError as exc:
+        return jsonify({"message": str(exc)}), HTTPStatus.FORBIDDEN
+
+
+@config_api.route(ROOT + "/upstox/test", methods=["POST"])
+@session_or_api_key_required
+@permission_required(constants.PERM_CONFIG_MANAGE)
+@api_enhanced_logger
+@track_activity("config.upstox_test")
+def test_upstox():
+    b = request.get_json(silent=True) or {}
+    return jsonify(config_service.test_upstox_connection(b.get("access_token") or None)), HTTPStatus.OK
+
+
+@config_api.route(ROOT + "/angelone", methods=["POST"])
+@session_or_api_key_required
+@permission_required(constants.PERM_CONFIG_MANAGE)
+@api_enhanced_logger
+@track_activity("config.angelone_credentials")
+def save_angelone():
+    b = request.get_json(silent=True) or {}
+    try:
+        status = config_service.save_angelone_credentials(
+            b.get("api_key"), b.get("client_code"), b.get("pin"), b.get("totp_secret"), current_user() or "api")
+        market_data_service.clear_cache()
+        return jsonify(status), HTTPStatus.OK
+    except PermissionError as exc:
+        return jsonify({"message": str(exc)}), HTTPStatus.FORBIDDEN
+    except ValueError as exc:
+        return jsonify({"message": str(exc)}), HTTPStatus.BAD_REQUEST
+
+
+@config_api.route(ROOT + "/angelone", methods=["DELETE"])
+@session_or_api_key_required
+@permission_required(constants.PERM_CONFIG_MANAGE)
+@api_enhanced_logger
+@track_activity("config.angelone_clear")
+def clear_angelone():
+    try:
+        status = config_service.clear_angelone_credentials(current_user() or "api")
+        market_data_service.clear_cache()
+        return jsonify(status), HTTPStatus.OK
+    except PermissionError as exc:
+        return jsonify({"message": str(exc)}), HTTPStatus.FORBIDDEN
+
+
+@config_api.route(ROOT + "/angelone/test", methods=["POST"])
+@session_or_api_key_required
+@permission_required(constants.PERM_CONFIG_MANAGE)
+@api_enhanced_logger
+@track_activity("config.angelone_test")
+def test_angelone():
+    b = request.get_json(silent=True) or {}
+    return jsonify(config_service.test_angelone_connection(
+        b.get("api_key") or None, b.get("client_code") or None,
+        b.get("pin") or None, b.get("totp_secret") or None)), HTTPStatus.OK

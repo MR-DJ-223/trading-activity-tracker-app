@@ -18,6 +18,8 @@ log = logging.getLogger("app")
 class BseClient:
     _lock = threading.Lock()
     _limiter = RateLimiter(0.5)
+    _blocked_until = 0.0
+    _COOLDOWN_SEC = 600.0
 
     def __init__(self, base_url: Optional[str] = None, timeout: Optional[int] = None):
         self.base_url = (base_url or get_environment_variable(constants.ENV_PARAMETER_BSE_API_URL, constants.ENV_DEFAULT_BSE_API_URL)).rstrip("/")
@@ -31,11 +33,17 @@ class BseClient:
 
     def _get_json(self, path: str):
         with type(self)._lock:
+            now = time.monotonic()
+            if now < type(self)._blocked_until:
+                rem = int(type(self)._blocked_until - now)
+                raise CustomClientException(403, "BSE in cooldown after 403 (%ds left)" % rem, "BSE")
             type(self)._limiter.wait()
             try:
                 r = self.session.get(self.base_url + path, timeout=self.timeout, verify=self.verify)
             except Exception as exc:
                 raise CustomClientException(0, "BSE request failed: %s" % type(exc).__name__, "BSE")
+            if r.status_code == 403:
+                type(self)._blocked_until = time.monotonic() + type(self)._COOLDOWN_SEC
         if r.status_code != 200:
             raise CustomClientException(r.status_code, "BSE returned %d" % r.status_code, "BSE")
         try:

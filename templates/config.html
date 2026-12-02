@@ -14,6 +14,10 @@
     <div class="stack">
       <label class="step-card row between"><span><b>Free Source (Auto)</b><br><span class="small muted">NSE &amp; BSE official public endpoints (indices, option chain, GIFT Nifty, FII/DII, participant OI), Yahoo Finance for candles and global cues. No account needed.</span></span>
         <input type="radio" name="provider" value="free" {% if not can_manage %}disabled{% endif %}></label>
+      <label class="step-card row between"><span><b>Upstox API (Free Live)</b><br><span class="small muted">₹0/month real-time NSE &amp; BSE quotes, V3 intraday/daily candles and option chain with greeks. Supports the 1-year read-only Analytics Token (no daily login).</span></span>
+        <input type="radio" name="provider" value="upstox" {% if not can_manage %}disabled{% endif %}></label>
+      <label class="step-card row between"><span><b>Angel One SmartAPI (Free Live)</b><br><span class="small muted">₹0/month real-time NSE &amp; BSE quotes and historical candles via TOTP session (option chain falls back to free NSE automatically).</span></span>
+        <input type="radio" name="provider" value="angelone" {% if not can_manage %}disabled{% endif %}></label>
       <label class="step-card row between"><span><b>DhanHQ API (Fast Sync)</b><br><span class="small muted">Your Dhan Data API: low-latency quotes, intraday candles and option chain with greeks. Falls back to the free source automatically on any error.</span></span>
         <input type="radio" name="provider" value="dhan" {% if not can_manage %}disabled{% endif %}></label>
     </div>
@@ -32,6 +36,40 @@
         <button class="btn btn-danger" type="button" id="dhan-clear" {% if not can_manage %}disabled{% endif %}>Clear</button>
       </div>
       <div class="note hidden" id="dhan-result"></div>
+    </form>
+  </section>
+</div>
+
+
+<div class="grid grid-2 mt">
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">Upstox API credentials (Free)</h2><span id="upstox-pill"></span></div>
+    <p class="small muted">In Upstox Developer Apps &rarr; <b>Analytics</b> tab, generate a <b>1-year read-only Analytics Token</b> (or paste a daily OAuth Access Token). Stored only in local <code>.env</code>, never in the database or logs.</p>
+    <form id="upstox-form" class="stack" autocomplete="off">
+      <div class="field"><label for="upstox-token">Analytics / Access token</label><input id="upstox-token" type="password" placeholder="paste Upstox Analytics Token or Access Token" {% if not can_manage %}disabled{% endif %}><span class="field-hint" id="upstox-token-hint"></span></div>
+      <div class="row">
+        <button class="btn btn-primary" type="submit" {% if not can_manage %}disabled{% endif %}>Save</button>
+        <button class="btn" type="button" id="upstox-test" {% if not can_manage %}disabled{% endif %}>Test connection</button>
+        <button class="btn btn-danger" type="button" id="upstox-clear" {% if not can_manage %}disabled{% endif %}>Clear</button>
+      </div>
+      <div class="note hidden" id="upstox-result"></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">Angel One SmartAPI credentials (Free)</h2><span id="angel-pill"></span></div>
+    <p class="small muted">Create a free SmartAPI app at smartapi.angelone.in and enable TOTP to get your Base32 secret. Stored only in local <code>.env</code> and used strictly read-only for quotes &amp; candles.</p>
+    <form id="angel-form" class="stack" autocomplete="off">
+      <div class="field"><label for="angel-apikey">API Key</label><input id="angel-apikey" type="password" placeholder="SmartAPI API Key" {% if not can_manage %}disabled{% endif %}><span class="field-hint" id="angel-apikey-hint"></span></div>
+      <div class="field"><label for="angel-code">Client Code</label><input id="angel-code" type="text" placeholder="e.g. A123456" {% if not can_manage %}disabled{% endif %}><span class="field-hint" id="angel-code-hint"></span></div>
+      <div class="field"><label for="angel-pin">MPIN</label><input id="angel-pin" type="password" inputmode="numeric" placeholder="4-digit Angel One PIN" {% if not can_manage %}disabled{% endif %}></div>
+      <div class="field"><label for="angel-totp">TOTP Secret (Base32)</label><input id="angel-totp" type="password" placeholder="e.g. JBSWY3DPEHPK3PXP..." {% if not can_manage %}disabled{% endif %}></div>
+      <div class="row">
+        <button class="btn btn-primary" type="submit" {% if not can_manage %}disabled{% endif %}>Save</button>
+        <button class="btn" type="button" id="angel-test" {% if not can_manage %}disabled{% endif %}>Test connection</button>
+        <button class="btn btn-danger" type="button" id="angel-clear" {% if not can_manage %}disabled{% endif %}>Clear</button>
+      </div>
+      <div class="note hidden" id="angel-result"></div>
     </form>
   </section>
 </div>

@@ -14,8 +14,10 @@ import numpy as np
 import pandas as pd
 
 from clients.custom_client_exception import CustomClientException
+from clients.angelone_client import AngelOneClient
 from clients.dhan_client import DhanClient
 from clients.free_market_client import FreeMarketClient
+from clients.upstox_client import UpstoxClient
 from common import constants
 from data import dao
 from service import config_service, market_calendar
@@ -81,26 +83,44 @@ def dhan_client() -> DhanClient:
     return DhanClient.from_env()
 
 
+def upstox_client() -> UpstoxClient:
+    return UpstoxClient.from_env()
+
+
+def angelone_client() -> AngelOneClient:
+    return AngelOneClient.from_env()
+
+
 def clear_cache() -> None:
     _cache.clear()
+
+
+def _broker_client(provider: str):
+    if provider == constants.PROVIDER_DHAN:
+        return dhan_client(), "Dhan"
+    if provider == constants.PROVIDER_UPSTOX:
+        return upstox_client(), "Upstox"
+    if provider == constants.PROVIDER_ANGELONE:
+        return angelone_client(), "Angel One"
+    return None, None
 
 
 def _with_failover(method: str, *args, **kwargs):
     provider = config_service.get_provider()
     start = time.perf_counter()
     reason = None
-    if provider == constants.PROVIDER_DHAN:
-        client = dhan_client()
+    client, label = _broker_client(provider)
+    if client is not None:
         if client.configured():
             try:
                 res = getattr(client, method)(*args, **kwargs)
-                return res, {"provider": constants.PROVIDER_DHAN, "fallback_used": False,
+                return res, {"provider": provider, "fallback_used": False,
                              "latency_ms": int((time.perf_counter() - start) * 1000)}
             except CustomClientException as exc:
                 reason = str(exc)
-                log.warning("Dhan %s failed - falling back to free source: %s", method, exc)
+                log.warning("%s %s failed - falling back to free source: %s", label, method, exc)
         else:
-            reason = "Dhan credentials not configured"
+            reason = "%s credentials not configured" % label
         start = time.perf_counter()
         res = getattr(free_client(), method)(*args, **kwargs)
         return res, {"provider": constants.PROVIDER_FREE, "fallback_used": True, "fallback_reason": reason,
@@ -434,6 +454,10 @@ def get_contract_quote(symbol: str, expiry: Optional[str], strike: Optional[floa
 def provider_health() -> dict:
     free = free_client().health_check()
     dhan = dhan_client()
+    upstox = upstox_client()
+    angel = angelone_client()
     dh = dhan.health_check() if dhan.configured() else {"ok": False, "latency_ms": None, "message": "not configured"}
-    return {"free": free, "dhan": dh, "active": config_service.get_provider()}
+    up = upstox.health_check() if upstox.configured() else {"ok": False, "latency_ms": None, "message": "not configured"}
+    ag = angel.health_check() if angel.configured() else {"ok": False, "latency_ms": None, "message": "not configured"}
+    return {"free": free, "upstox": up, "angelone": ag, "dhan": dh, "active": config_service.get_provider()}
 

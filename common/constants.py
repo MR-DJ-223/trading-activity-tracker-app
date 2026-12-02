@@ -22,6 +22,11 @@ ENV_PARAMETER_DATA_PROVIDER: str = "DATA_PROVIDER"
 ENV_DEFAULT_DATA_PROVIDER: str = "free"
 ENV_PARAMETER_DHAN_CLIENT_ID: str = "DHAN_CLIENT_ID"
 ENV_PARAMETER_DHAN_ACCESS_TOKEN: str = "DHAN_ACCESS_TOKEN"
+ENV_PARAMETER_UPSTOX_ACCESS_TOKEN: str = "UPSTOX_ACCESS_TOKEN"
+ENV_PARAMETER_ANGEL_API_KEY: str = "ANGEL_API_KEY"
+ENV_PARAMETER_ANGEL_CLIENT_CODE: str = "ANGEL_CLIENT_CODE"
+ENV_PARAMETER_ANGEL_PIN: str = "ANGEL_PIN"
+ENV_PARAMETER_ANGEL_TOTP_SECRET: str = "ANGEL_TOTP_SECRET"
 ENV_PARAMETER_POLL_INTERVAL_SEC: str = "POLL_INTERVAL_SEC"
 ENV_DEFAULT_POLL_INTERVAL_SEC: int = 15
 ENV_PARAMETER_HTTP_TIMEOUT_SEC: str = "HTTP_TIMEOUT_SEC"
@@ -45,6 +50,10 @@ ENV_PARAMETER_YAHOO_CHART_URL: str = "YAHOO_CHART_URL"
 ENV_DEFAULT_YAHOO_CHART_URL: str = "https://query1.finance.yahoo.com/v8/finance/chart"
 ENV_PARAMETER_DHAN_BASE_URL: str = "DHAN_BASE_URL"
 ENV_DEFAULT_DHAN_BASE_URL: str = "https://api.dhan.co/v2"
+ENV_PARAMETER_UPSTOX_BASE_URL: str = "UPSTOX_BASE_URL"
+ENV_DEFAULT_UPSTOX_BASE_URL: str = "https://api.upstox.com"
+ENV_PARAMETER_ANGEL_BASE_URL: str = "ANGEL_BASE_URL"
+ENV_DEFAULT_ANGEL_BASE_URL: str = "https://apiconnect.angelone.in"
 
 # --- Roles & permissions ------------------------------------------------------
 ROLE_ADMIN: str = "admin"
@@ -79,36 +88,43 @@ DEFAULT_ROLE_PERMISSIONS = {
 
 # --- Data providers -----------------------------------------------------------
 PROVIDER_FREE: str = "free"
+PROVIDER_UPSTOX: str = "upstox"
+PROVIDER_ANGELONE: str = "angelone"
 PROVIDER_DHAN: str = "dhan"
-PROVIDERS = [PROVIDER_FREE, PROVIDER_DHAN]
-PROVIDER_LABELS = {PROVIDER_FREE: "Free Source (Auto)", PROVIDER_DHAN: "DhanHQ API (Fast Sync)"}
+PROVIDERS = [PROVIDER_FREE, PROVIDER_UPSTOX, PROVIDER_ANGELONE, PROVIDER_DHAN]
+PROVIDER_LABELS = {
+    PROVIDER_FREE: "Free Source (Auto)",
+    PROVIDER_UPSTOX: "Upstox API (Free Live)",
+    PROVIDER_ANGELONE: "Angel One SmartAPI (Free Live)",
+    PROVIDER_DHAN: "DhanHQ API (Fast Sync)",
+}
 
 # --- Instruments ----------------------------------------------------------------
 # dhan_id: DhanHQ v2 security id in segment IDX_I (verify on the Config page "Test Dhan").
 SYMBOLS = {
     "NIFTY": {
         "name": "NIFTY 50", "exchange": "NSE", "yahoo": "^NSEI", "nse_index": "NIFTY 50",
-        "nse_oc": "NIFTY", "dhan_id": 13, "strike_step": 50, "lot_env": ENV_PARAMETER_NIFTY_LOT_SIZE,
+        "nse_oc": "NIFTY", "dhan_id": 13, "upstox_key": "NSE_INDEX|Nifty 50", "angel_exchange": "NSE", "angel_token": "99926000", "strike_step": 50, "lot_env": ENV_PARAMETER_NIFTY_LOT_SIZE,
         "lot_default": 65, "options": True, "fo_exchange": "NSE",
     },
     "SENSEX": {
-        "name": "SENSEX", "exchange": "BSE", "yahoo": "^BSESN", "bse_scrip": 1, "dhan_id": 51,
+        "name": "SENSEX", "exchange": "BSE", "yahoo": "^BSESN", "bse_scrip": 1, "dhan_id": 51, "upstox_key": "BSE_INDEX|SENSEX", "angel_exchange": "BSE", "angel_token": "99919000",
         "strike_step": 100, "lot_env": ENV_PARAMETER_SENSEX_LOT_SIZE, "lot_default": 20,
         "options": True, "fo_exchange": "BSE",
     },
     "BANKNIFTY": {
         "name": "NIFTY BANK", "exchange": "NSE", "yahoo": "^NSEBANK", "nse_index": "NIFTY BANK",
-        "nse_oc": "BANKNIFTY", "dhan_id": 25, "strike_step": 100, "lot_env": ENV_PARAMETER_BANKNIFTY_LOT_SIZE,
+        "nse_oc": "BANKNIFTY", "dhan_id": 25, "upstox_key": "NSE_INDEX|Nifty Bank", "angel_exchange": "NSE", "angel_token": "99926009", "strike_step": 100, "lot_env": ENV_PARAMETER_BANKNIFTY_LOT_SIZE,
         "lot_default": 30, "options": True, "fo_exchange": "NSE",
     },
     "FINNIFTY": {
         "name": "NIFTY FIN SERVICE", "exchange": "NSE", "yahoo": "NIFTY_FIN_SERVICE.NS",
-        "nse_index": "NIFTY FINANCIAL SERVICES", "nse_oc": "FINNIFTY", "dhan_id": 27, "strike_step": 50,
+        "nse_index": "NIFTY FINANCIAL SERVICES", "nse_oc": "FINNIFTY", "dhan_id": 27, "upstox_key": "NSE_INDEX|Nifty Fin Service", "angel_exchange": "NSE", "angel_token": "99926037", "strike_step": 50,
         "lot_env": ENV_PARAMETER_FINNIFTY_LOT_SIZE, "lot_default": 60, "options": True, "fo_exchange": "NSE",
     },
     "INDIAVIX": {
         "name": "INDIA VIX", "exchange": "NSE", "yahoo": "^INDIAVIX", "nse_index": "INDIA VIX",
-        "dhan_id": 21, "strike_step": 0, "lot_default": 0, "options": False,
+        "dhan_id": 21, "upstox_key": "NSE_INDEX|India VIX", "angel_exchange": "NSE", "angel_token": "99926017", "strike_step": 0, "lot_default": 0, "options": False,
     },
 }
 TRADABLE_SYMBOLS = ["NIFTY", "SENSEX", "BANKNIFTY", "FINNIFTY"]

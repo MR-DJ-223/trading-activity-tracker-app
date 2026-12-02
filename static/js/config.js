@@ -74,10 +74,27 @@
         qs('#prov-pill').innerHTML = A.pill('active: ' + p.toUpperCase(), 'info');
     }
 
+    function renderUpstox(u) {
+        if (!u || !qs('#upstox-pill')) return;
+        qs('#upstox-pill').innerHTML = u.configured ? A.pill('configured', 'up') : A.pill('not configured', 'neutral');
+        qs('#upstox-token-hint').textContent = u.token_masked ? 'current token ends …' + u.token_masked.slice(-4) + ' · stored in ' + u.storage : 'stored in ' + u.storage;
+        if (!u.editable) qsa('#upstox-form input, #upstox-form button').forEach((x) => { if (x.id !== 'upstox-test') x.disabled = true; });
+    }
+
+    function renderAngel(a) {
+        if (!a || !qs('#angel-pill')) return;
+        qs('#angel-pill').innerHTML = a.configured ? A.pill('configured', 'up') : A.pill('not configured', 'neutral');
+        qs('#angel-apikey-hint').textContent = a.api_key_masked ? 'current key ends …' + a.api_key_masked.slice(-4) + ' · stored in ' + a.storage : 'stored in ' + a.storage;
+        qs('#angel-code-hint').textContent = a.client_code_masked ? 'current: ' + a.client_code_masked : '';
+        if (!a.editable) qsa('#angel-form input, #angel-form button').forEach((x) => { if (x.id !== 'angel-test') x.disabled = true; });
+    }
+
     async function load() {
         const cfg = await api('/api/v1/config');
         renderProvider(cfg.values.active_provider);
         renderDhan(cfg.dhan);
+        renderUpstox(cfg.upstox);
+        renderAngel(cfg.angelone);
         renderGroups(cfg);
     }
 
@@ -125,7 +142,7 @@
             const h = await api('/api/v1/config/health');
             qs('#health-wrap').classList.remove('hidden');
             const row = (name, x) => '<tr><td><b>' + name + '</b></td><td>' + (x.ok ? A.pill('ok', 'up') : A.pill('down', 'down')) + '</td><td class="right">' + (x.latency_ms !== null && x.latency_ms !== undefined ? x.latency_ms + ' ms' : '—') + '</td><td class="small">' + esc(x.message || '') + '</td></tr>';
-            qs('#health-table tbody').innerHTML = row('Free (NSE / BSE)', h.free) + row('DhanHQ', h.dhan);
+            qs('#health-table tbody').innerHTML = row('Free (NSE / BSE)', h.free) + row('Upstox API', h.upstox || {}) + row('Angel One SmartAPI', h.angelone || {}) + row('DhanHQ', h.dhan);
         } catch (err) { /* toasted */ } finally { btn.disabled = false; }
     });
     qs('#pw-form').addEventListener('submit', async (e) => {
@@ -137,5 +154,66 @@
             A.toast('Password changed', 'success');
         } catch (err) { /* toasted */ }
     });
+
+    if (qs('#upstox-form')) {
+        qs('#upstox-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const u = await api('/api/v1/config/upstox', { method: 'POST', body: { access_token: qs('#upstox-token').value } });
+                qs('#upstox-token').value = '';
+                renderUpstox(u);
+                A.toast('Upstox token saved to .env', 'success');
+            } catch (err) { /* toasted */ }
+        });
+        qs('#upstox-test').addEventListener('click', async () => {
+            const box = qs('#upstox-result');
+            box.classList.remove('hidden', 'warn');
+            box.textContent = 'Testing…';
+            try {
+                const r = await api('/api/v1/config/upstox/test', { method: 'POST', body: { access_token: qs('#upstox-token').value || null } });
+                box.classList.toggle('warn', !r.ok);
+                box.innerHTML = (r.ok ? '<b class="up">Connected</b>' : '<b class="down">Failed</b>') + ' · ' + esc(r.message) + (r.latency_ms ? ' · ' + r.latency_ms + ' ms' : '') +
+                    (r.sample ? '<br>Sample quotes: ' + Object.keys(r.sample).map((k) => esc(k) + ' ' + A.fmtNum(r.sample[k])).join(' · ') + ' (' + r.quote_latency_ms + ' ms)' : '') +
+                    (r.quote_error ? '<br><span class="down">Quote check: ' + esc(r.quote_error) + '</span>' : '');
+            } catch (err) { box.textContent = err.message; box.classList.add('warn'); }
+        });
+        qs('#upstox-clear').addEventListener('click', async () => {
+            try { renderUpstox(await api('/api/v1/config/upstox', { method: 'DELETE' })); A.toast('Upstox credentials cleared', 'info'); } catch (e) { /* toasted */ }
+        });
+    }
+    if (qs('#angel-form')) {
+        qs('#angel-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const a = await api('/api/v1/config/angelone', {
+                    method: 'POST',
+                    body: { api_key: qs('#angel-apikey').value, client_code: qs('#angel-code').value, pin: qs('#angel-pin').value, totp_secret: qs('#angel-totp').value },
+                });
+                qs('#angel-apikey').value = '';
+                qs('#angel-pin').value = '';
+                qs('#angel-totp').value = '';
+                renderAngel(a);
+                A.toast('Angel One credentials saved to .env', 'success');
+            } catch (err) { /* toasted */ }
+        });
+        qs('#angel-test').addEventListener('click', async () => {
+            const box = qs('#angel-result');
+            box.classList.remove('hidden', 'warn');
+            box.textContent = 'Testing…';
+            try {
+                const r = await api('/api/v1/config/angelone/test', {
+                    method: 'POST',
+                    body: { api_key: qs('#angel-apikey').value || null, client_code: qs('#angel-code').value || null, pin: qs('#angel-pin').value || null, totp_secret: qs('#angel-totp').value || null },
+                });
+                box.classList.toggle('warn', !r.ok);
+                box.innerHTML = (r.ok ? '<b class="up">Connected</b>' : '<b class="down">Failed</b>') + ' · ' + esc(r.message) + (r.latency_ms ? ' · ' + r.latency_ms + ' ms' : '') +
+                    (r.sample ? '<br>Sample quotes: ' + Object.keys(r.sample).map((k) => esc(k) + ' ' + A.fmtNum(r.sample[k])).join(' · ') + ' (' + r.quote_latency_ms + ' ms)' : '') +
+                    (r.quote_error ? '<br><span class="down">Quote check: ' + esc(r.quote_error) + '</span>' : '');
+            } catch (err) { box.textContent = err.message; box.classList.add('warn'); }
+        });
+        qs('#angel-clear').addEventListener('click', async () => {
+            try { renderAngel(await api('/api/v1/config/angelone', { method: 'DELETE' })); A.toast('Angel One credentials cleared', 'info'); } catch (e) { /* toasted */ }
+        });
+    }
     load();
 })();
