@@ -75,9 +75,14 @@ def install_requirements(dev: bool = False, force: bool = False) -> None:
     subprocess.call([py, "-m", "pip", "install", "--upgrade", "pip", "--disable-pip-version-check", "-q"])
     req = ROOT / ("requirements-dev.txt" if dev else "requirements.txt")
     say("installing %s (first time can take a few minutes)" % req.name)
-    rc = subprocess.call([py, "-m", "pip", "install", "-r", str(req), "--disable-pip-version-check"])
+    rc = subprocess.call([
+        py, "-m", "pip", "install", "-r", str(req),
+        "--only-binary=bcrypt", "--disable-pip-version-check",
+    ])
     if rc != 0:
-        say("pip install failed (exit %d). Check your internet connection / proxy and run again." % rc)
+        say("pip install failed (exit %d). Check your internet connection / proxy. "
+            "If pip reports no matching bcrypt distribution, update pip or use a Python/platform "
+            "with a compatible bcrypt wheel." % rc)
         sys.exit(rc)
     STAMP.write_text(want)
     say("packages installed")

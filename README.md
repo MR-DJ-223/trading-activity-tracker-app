@@ -164,6 +164,7 @@ loop + WSGI) &rarr; `controllers/` (HTTP only) &rarr; `service/` (rules, quant e
 |---|---|
 | `python` not found | Install Python 3.10+; on Windows use `py -3 run.py` |
 | `pip install` fails | Check internet / corporate proxy (`set HTTPS_PROXY=...`), then `python setup_env.py --force` |
+| No matching `bcrypt` distribution | Update pip and use Python 3.12 or 3.13 on a platform with a published bcrypt wheel; setup avoids compiling bcrypt from source |
 | Port 8600 busy | `PORT=8700 python run.py` (Windows PowerShell: `$env:PORT=8700; python run.py`) |
 | SENSEX options "unavailable" | BSE blocks automated access at times; use Dhan for SENSEX options. Everything else still works |
 | Data marked CACHED | All live sources failed. Check `python scripts/smoke_live.py` |

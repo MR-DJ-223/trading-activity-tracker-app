@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
+from sqlalchemy.exc import IntegrityError
 
 from common import constants
 from data import dao
@@ -101,7 +102,13 @@ def contract_key(symbol: str, segment: str, expiry: Optional[str], strike: Optio
 def account(username: str) -> dict:
     acct = dao.get_paper_account(username)
     if acct is None:
-        acct = dao.create_paper_account(username, float(config_service.get("paper_starting_capital")))
+        try:
+            acct = dao.create_paper_account(username, float(config_service.get("paper_starting_capital")))
+        except IntegrityError:
+            # Another first-use request may have created the unique account after our read.
+            acct = dao.get_paper_account(username)
+            if acct is None:
+                raise
     return acct
 
 

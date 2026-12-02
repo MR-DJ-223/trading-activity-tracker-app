@@ -1,6 +1,8 @@
 import unittest
 from unittest.mock import patch
 
+from sqlalchemy.exc import IntegrityError
+
 from tests.helpers import fresh_db
 from data import dao
 from service import paper_trading_service as pts
@@ -89,6 +91,13 @@ class TestFillsAndAccounting(PaperBase):
 
 
 class TestOrderTypesAndGuards(PaperBase):
+    def test_account_creation_recovers_from_concurrent_creator(self):
+        created_account = {"id": 1, "username": "trader"}
+        with patch.object(pts.dao, "get_paper_account", side_effect=[None, created_account]):
+            with patch.object(pts.dao, "create_paper_account",
+                              side_effect=IntegrityError("insert", {}, Exception("duplicate"))):
+                self.assertEqual(pts.account("trader"), created_account)
+
     def test_limit_rests_then_matcher_fills(self):
         r = self.order(order_type="LIMIT", limit_price=95.0)
         self.assertFalse(r["filled"])
