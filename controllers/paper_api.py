@@ -155,3 +155,31 @@ def reset():
         return jsonify(pts.reset_account(_user(), float_arg(b.get("starting_capital")))), HTTPStatus.OK
     except ValueError as exc:
         return _err(exc)
+
+
+@paper_api.route(ROOT + "/sizing", methods=["POST"])
+@session_or_api_key_required
+@permission_required(constants.PERM_MARKET_VIEW)
+@api_enhanced_logger
+def sizing_preview():
+    from service import config_service
+    from service.quant import risk_and_iv
+    b = request.get_json(silent=True) or {}
+    sym = str(b.get("symbol") or "NIFTY").upper()
+    if sym not in constants.TRADABLE_SYMBOLS:
+        return jsonify({"message": "unknown symbol"}), HTTPStatus.BAD_REQUEST
+    acct = pts.account(_user())
+    capital = float_arg(b.get("capital")) or float(acct["cash"])
+    risk_pct = float_arg(b.get("risk_pct")) or float(config_service.get("risk_per_trade_pct"))
+    daily_max = float_arg(b.get("daily_max_loss_pct")) or float(config_service.get("daily_max_loss_pct"))
+    res = risk_and_iv.position_sizing(
+        capital=capital,
+        risk_pct=risk_pct,
+        entry_premium=float_arg(b.get("entry_premium")) or 0.0,
+        stop_premium=float_arg(b.get("stop_premium")) or 0.0,
+        lot_size=config_service.lot_size(sym),
+        daily_pnl=float_arg(b.get("daily_pnl")) or 0.0,
+        daily_max_loss_pct=daily_max,
+        max_lots_cap=int(config_service.get("max_order_lots")),
+    )
+    return jsonify(res), HTTPStatus.OK

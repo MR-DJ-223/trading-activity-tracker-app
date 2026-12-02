@@ -210,6 +210,8 @@ SETTINGS_SCHEMA = {
     "paper_starting_capital": {"type": "float", "min": 10000.0, "max": 1000000000.0, "default": 500000.0, "group": "paper", "label": "Paper account starting capital (Rs)"},
     "max_order_lots": {"type": "int", "min": 1, "max": 5000, "default": 200, "group": "paper", "label": "Max lots per paper order (typo guard)"},
     "auto_square_off": {"type": "bool", "default": False, "group": "paper", "label": "Auto square-off open positions at 15:20 IST"},
+    "risk_per_trade_pct": {"type": "float", "min": 0.1, "max": 10.0, "default": 1.0, "group": "paper", "label": "Optional risk per trade (% of capital for sizing guide)"},
+    "daily_max_loss_pct": {"type": "float", "min": 0.5, "max": 20.0, "default": 2.0, "group": "paper", "label": "Optional daily max-loss guardrail (% of capital)"},
     "min_consensus_score": {"type": "int", "min": 0, "max": 7, "default": 2, "group": "models", "label": "Min |consensus score| to call a trade"},
     "algo_weight_mode": {"type": "choice", "choices": ["manual", "adaptive"], "default": "manual", "group": "models", "label": "Algo weights: manual or adaptive (from measured hit-rate)"},
     "risk_free_rate_pct": {"type": "float", "min": 0.0, "max": 20.0, "default": 6.0, "group": "models", "label": "Risk-free rate for option math (%)"},

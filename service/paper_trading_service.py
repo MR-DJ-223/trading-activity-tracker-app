@@ -264,6 +264,17 @@ def _check_margin(acct: dict, o: dict, quote: dict) -> None:
     positions = dao.list_paper_positions(acct["id"], "OPEN")
     spot = _spot_for(o["symbol"])
     blocked = sum(_margin_estimate(p, _spot_for(p["symbol"]) if p["symbol"] != o["symbol"] else spot) for p in positions)
+    open_keys = {p["contract_key"]: p["net_qty"] for p in positions}
+    for pend in dao.list_paper_orders(acct["id"], ["OPEN", "TRIGGER_PENDING"], 0, 200):
+        net_q = open_keys.get(pend["contract_key"], 0)
+        if (pend["side"] == "BUY" and net_q < 0) or (pend["side"] == "SELL" and net_q > 0):
+            continue
+        ppx = finite(pend.get("limit_price") or pend.get("trigger_price") or pend.get("ref_ltp"), 0.0) or 0.0
+        if pend["side"] == "BUY" and pend["segment"] == constants.SEGMENT_OPTIONS:
+            blocked += ppx * int(pend["qty"])
+        else:
+            pspot = spot if pend["symbol"] == o["symbol"] else _spot_for(pend["symbol"])
+            blocked += 0.13 * (ppx if pend["segment"] == constants.SEGMENT_FUTURES else (pspot or 0.0)) * int(pend["qty"])
     free_cash = float(acct["cash"]) - blocked
     px = finite(quote.get("ask") or quote.get("ltp"), None) or o.get("manual_price") or o.get("limit_price") or 0.0
     if o["side"] == "BUY" and o["segment"] == constants.SEGMENT_OPTIONS:
@@ -426,22 +437,27 @@ def match_pending_orders() -> int:
             if not q.get("available"):
                 continue
             ltp = finite(q.get("ltp"), 0.0)
-            if o["status"] == "TRIGGER_PENDING":
-                trig = float(o["trigger_price"])
-                hit = (o["side"] == "BUY" and ltp >= trig) or (o["side"] == "SELL" and 0 < ltp <= trig)
-                if not hit:
+            with _lock:
+                fresh = dao.get_paper_order(o["id"])
+                if not fresh or fresh["status"] not in ("OPEN", "TRIGGER_PENDING"):
                     continue
-                if o["order_type"] == "SL-M":
-                    price, slip = _market_fill(o["side"], int(o["qty"]), q)
-                    if price is not None:
-                        dao.update_paper_order(o["id"], {"triggered_at": utcnow()})
-                        _fill(o, price, slip, "SL-M triggered at %.2f" % ltp)
+                o = fresh
+                if o["status"] == "TRIGGER_PENDING":
+                    trig = float(o["trigger_price"])
+                    hit = (o["side"] == "BUY" and ltp >= trig) or (o["side"] == "SELL" and 0 < ltp <= trig)
+                    if not hit:
+                        continue
+                    if o["order_type"] == "SL-M":
+                        price, slip = _market_fill(o["side"], int(o["qty"]), q)
+                        if price is not None:
+                            dao.update_paper_order(o["id"], {"triggered_at": utcnow()})
+                            _fill(o, price, slip, "SL-M triggered at %.2f" % ltp)
+                            filled += 1
+                        continue
+                    o = dao.update_paper_order(o["id"], {"status": "OPEN", "order_type": "SL", "triggered_at": utcnow()})
+                if o["status"] == "OPEN" and o["limit_price"]:
+                    if _try_limit(o, q):
                         filled += 1
-                    continue
-                o = dao.update_paper_order(o["id"], {"status": "OPEN", "order_type": "SL", "triggered_at": utcnow()})
-            if o["status"] == "OPEN" and o["limit_price"]:
-                if _try_limit(o, q):
-                    filled += 1
         except Exception as exc:
             log.warning("paper matcher skipped order %s: %s", o.get("id"), exc)
     return filled
@@ -556,9 +572,23 @@ def performance(username: str) -> dict:
             by_day[day.date().isoformat()] = by_day.get(day.date().isoformat(), 0.0) + float(p["realized_net"])
             if p.get("opened_at"):
                 holds.append((day - datetime.fromisoformat(p["opened_at"].rstrip("Z"))).total_seconds() / 60.0)
-    daily = np.array(list(by_day.values()), dtype=float)
-    if len(daily) >= 5 and daily.std(ddof=1) > 0:
-        out["sharpe"] = float(daily.mean() / daily.std(ddof=1) * math.sqrt(252))
+    if len(by_day) >= 5:
+        sorted_days = sorted(by_day.keys())
+        eq_prev = float(acct["starting_capital"])
+        daily_rets = []
+        d0 = parse_date(sorted_days[0])
+        d1 = parse_date(sorted_days[-1])
+        if d0 and d1 and d1 >= d0:
+            cur = d0
+            while cur <= d1:
+                if market_calendar.is_trading_day(cur):
+                    pnl = by_day.get(cur.isoformat(), 0.0)
+                    daily_rets.append(safe_div(pnl, max(eq_prev, 1.0), 0.0))
+                    eq_prev += pnl
+                cur = cur.fromordinal(cur.toordinal() + 1)
+        arr = np.array(daily_rets, dtype=float)
+        if len(arr) >= 5 and arr.std(ddof=1) > 0:
+            out["sharpe"] = float(arr.mean() / arr.std(ddof=1) * math.sqrt(252))
     out["avg_hold_min"] = float(np.mean(holds)) if holds else None
     out["charges_pct_of_gross"] = safe_div(out["total_charges"], abs(out["gross"]), 0.0) * 100 if out["gross"] else None
     return out

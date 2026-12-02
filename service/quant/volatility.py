@@ -61,15 +61,21 @@ def yang_zhang_vol(df: pd.DataFrame, n: int = 20) -> Optional[float]:
     return float(math.sqrt(max(var, 0.0)) * math.sqrt(ANN))
 
 
-def realized_intraday_vol(df_intraday: pd.DataFrame, bars_per_day: int = 75) -> Optional[float]:
+def realized_intraday_vol(df_intraday: pd.DataFrame, bars_per_day: Optional[int] = None) -> Optional[float]:
     """Annualised vol from intraday log returns within sessions (overnight gaps excluded)."""
     if df_intraday is None or len(df_intraday) < 20:
         return None
     dates = df_intraday["timestamp"].dt.date
+    same_day = dates == dates.shift(1)
     r = np.log(df_intraday["close"] / df_intraday["close"].shift(1))
-    r = r[dates == dates.shift(1)].dropna()
+    r = r[same_day].dropna()
     if len(r) < 10:
         return None
+    if bars_per_day is None:
+        dt_min = df_intraday["timestamp"].diff()[same_day].dt.total_seconds().dropna() / 60.0
+        dt_min = dt_min[(dt_min >= 0.5) & (dt_min <= 120.0)]
+        step_min = float(dt_min.median()) if len(dt_min) else 5.0
+        bars_per_day = max(1, int(round(375.0 / step_min)))
     return float(r.std(ddof=1) * math.sqrt(bars_per_day * ANN))
 
 
@@ -94,7 +100,7 @@ def garch11(returns: pd.Series, horizon: int = 1) -> Dict[str, object]:
     r = np.asarray(returns, dtype=float)
     r = r[np.isfinite(r)] * 100.0
     if len(r) < 120:
-        return ewma_vol(returns)
+        return ewma_vol(returns, horizon=horizon)
     r = r - r.mean()
     r2 = r * r
     var0 = float(np.var(r))
@@ -109,7 +115,7 @@ def garch11(returns: pd.Series, horizon: int = 1) -> Dict[str, object]:
         if res.success and np.isfinite(res.fun) and (best is None or res.fun < best.fun):
             best = res
     if best is None or best.x[1] + best.x[2] >= 0.9995:
-        return ewma_vol(returns)
+        return ewma_vol(returns, horizon=horizon)
     omega, alpha, beta = (float(v) for v in best.x)
     h = _garch_variance(best.x, r2, var0)
     h_next = omega + alpha * r2[-1] + beta * h[-1]
@@ -124,7 +130,7 @@ def garch11(returns: pd.Series, horizon: int = 1) -> Dict[str, object]:
             "loglik": float(-best.fun), "n": int(len(r))}
 
 
-def ewma_vol(returns: pd.Series, lam: float = 0.94) -> Dict[str, object]:
+def ewma_vol(returns: pd.Series, lam: float = 0.94, horizon: int = 1) -> Dict[str, object]:
     r = np.asarray(returns, dtype=float)
     r = r[np.isfinite(r)] * 100.0
     if len(r) < 5:
@@ -133,7 +139,8 @@ def ewma_vol(returns: pd.Series, lam: float = 0.94) -> Dict[str, object]:
     for x in r:
         var = lam * var + (1 - lam) * x * x
     s = math.sqrt(var)
-    return {"model": "EWMA(0.94)", "sigma_next_pct": s, "sigma_horizon_pct": s, "ann_vol_pct": s * math.sqrt(ANN),
+    h = max(1, int(horizon or 1))
+    return {"model": "EWMA(0.94)", "sigma_next_pct": s, "sigma_horizon_pct": s * math.sqrt(h), "ann_vol_pct": s * math.sqrt(ANN),
             "persistence": lam, "long_run_ann_vol_pct": None, "n": int(len(r))}
 
 

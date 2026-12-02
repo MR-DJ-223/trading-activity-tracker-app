@@ -4,7 +4,7 @@ import math
 from typing import Dict, Optional, Sequence
 
 import numpy as np
-from scipy.stats import binomtest, norm
+from scipy.stats import binomtest, norm, rankdata
 
 
 def _standardize(X: np.ndarray):
@@ -29,7 +29,7 @@ def ridge_predict(model: dict, X: np.ndarray) -> np.ndarray:
     return model["intercept"] + ((X - model["mu"]) / model["sd"]) @ model["coef"]
 
 
-def select_ridge_lambda(X: np.ndarray, y: np.ndarray, lams: Sequence[float] = (0.3, 1, 3, 10, 30, 100), val_frac: float = 0.2) -> float:
+def select_ridge_lambda(X: np.ndarray, y: np.ndarray, lams: Sequence[float] = (0.3, 1, 3, 10, 30, 100, 300, 1000), val_frac: float = 0.2) -> float:
     n = len(y)
     cut = int(n * (1 - val_frac))
     if cut < 30 or n - cut < 10:
@@ -43,23 +43,56 @@ def select_ridge_lambda(X: np.ndarray, y: np.ndarray, lams: Sequence[float] = (0
     return best_lam
 
 
-def walk_forward_ridge(X: np.ndarray, y: np.ndarray, min_train: int = 250, refit_every: int = 21, max_train: int = 1000) -> dict:
+def _mad_bounds(X: np.ndarray, y: np.ndarray, k: float):
+    med = np.median(X, axis=0)
+    mad = np.median(np.abs(X - med), axis=0) * 1.4826
+    mad = np.where(mad > 1e-12, mad, np.std(X, axis=0) + 1e-12)
+    x_lo, x_hi = med - k * mad, med + k * mad
+    ym = float(np.median(y))
+    ys = float(np.median(np.abs(y - ym)) * 1.4826)
+    y_lo, y_hi = (ym - k * ys, ym + k * ys) if ys > 0 else (-np.inf, np.inf)
+    return x_lo, x_hi, y_lo, y_hi
+
+
+def walk_forward_ridge(X: np.ndarray, y: np.ndarray, min_train: int = 250, refit_every: int = 21,
+                       max_train: int = 1000, winsor_mad: float = 0.0) -> dict:
     n = len(y)
     pred = np.full(n, np.nan)
     sigma = np.full(n, np.nan)
     model = None
     if n <= min_train + 5:
-        model = ridge_fit(X, y, 10.0) if n > X.shape[1] + 5 else None
+        if n > X.shape[1] + 5:
+            Xt, yt = X, y
+            if winsor_mad > 0 and n > 50:
+                xlo, xhi, ylo, yhi = _mad_bounds(Xt, yt, winsor_mad)
+                Xt, yt = np.clip(Xt, xlo, xhi), np.clip(yt, ylo, yhi)
+                model = ridge_fit(Xt, yt, 10.0)
+                model["clip_lo"], model["clip_hi"] = xlo, xhi
+            else:
+                model = ridge_fit(Xt, yt, 10.0)
         return {"pred": pred, "sigma": sigma, "model": model, "oos_start": None}
     for start in range(min_train, n, refit_every):
         lo = max(0, start - max_train)
-        lam = select_ridge_lambda(X[lo:start], y[lo:start])
-        model = ridge_fit(X[lo:start], y[lo:start], lam)
+        Xt, yt = X[lo:start], y[lo:start]
         end = min(n, start + refit_every)
-        pred[start:end] = ridge_predict(model, X[start:end])
+        X_oos = X[start:end]
+        if winsor_mad > 0 and len(yt) > 50:
+            xlo, xhi, ylo, yhi = _mad_bounds(Xt, yt, winsor_mad)
+            Xt, yt = np.clip(Xt, xlo, xhi), np.clip(yt, ylo, yhi)
+            X_oos = np.clip(X_oos, xlo, xhi)
+        lam = select_ridge_lambda(Xt, yt)
+        model = ridge_fit(Xt, yt, lam)
+        pred[start:end] = ridge_predict(model, X_oos)
         sigma[start:end] = model["resid_sd"]
     lo = max(0, n - max_train)
-    final = ridge_fit(X[lo:], y[lo:], select_ridge_lambda(X[lo:], y[lo:]))
+    Xf, yf = X[lo:], y[lo:]
+    clip_lo = clip_hi = None
+    if winsor_mad > 0 and len(yf) > 50:
+        clip_lo, clip_hi, ylo, yhi = _mad_bounds(Xf, yf, winsor_mad)
+        Xf, yf = np.clip(Xf, clip_lo, clip_hi), np.clip(yf, ylo, yhi)
+    final = ridge_fit(Xf, yf, select_ridge_lambda(Xf, yf))
+    if clip_lo is not None:
+        final["clip_lo"], final["clip_hi"] = clip_lo, clip_hi
     return {"pred": pred, "sigma": sigma, "model": final, "oos_start": min_train}
 
 
@@ -110,7 +143,7 @@ def auc_score(p: np.ndarray, y: np.ndarray) -> Optional[float]:
     pos, neg = p[y == 1], p[y == 0]
     if len(pos) == 0 or len(neg) == 0:
         return None
-    ranks = np.argsort(np.argsort(np.concatenate([pos, neg]))) + 1.0
+    ranks = rankdata(np.concatenate([pos, neg]), method="average")
     return float((ranks[: len(pos)].sum() - len(pos) * (len(pos) + 1) / 2.0) / (len(pos) * len(neg)))
 
 
@@ -125,8 +158,10 @@ def classification_metrics(prob: np.ndarray, y: np.ndarray) -> Dict[str, Optiona
     acc = float(np.mean(pred == y))
     k = int(np.sum(pred == y))
     pc = np.clip(prob, 1e-6, 1 - 1e-6)
+    base = float(np.mean(y))
+    null_p = max(0.5, base, 1.0 - base)
     return {"n": n, "accuracy": acc, "brier": float(np.mean((prob - y) ** 2)), "auc": auc_score(prob, y),
-            "base_rate": float(np.mean(y)), "p_value": float(binomtest(k, n, 0.5, alternative="greater").pvalue),
+            "base_rate": base, "p_value": float(binomtest(k, n, null_p, alternative="greater").pvalue),
             "log_loss": float(-np.mean(y * np.log(pc) + (1 - y) * np.log(1 - pc)))}
 
 

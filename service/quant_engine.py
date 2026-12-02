@@ -13,7 +13,7 @@ from service.quant import indicators as ind
 from service.quant import levels as lv
 from service.quant import options_math as om
 from service.quant import probability as prob
-from service.quant import regime, volatility as vol
+from service.quant import regime, risk_and_iv, volatility as vol
 from service.quant.core import epoch_seconds, finite, latest_session, rnd, safe_div
 from util.time_util import now_ist
 
@@ -241,6 +241,33 @@ def full_analysis(symbol: str, quote: dict, intraday: pd.DataFrame, intraday_lon
                                         "pe_chg": finite((x.get("pe") or {}).get("oi_chg"), 0.0)} for x in near]
         options_block["smile"] = smile
         options_block["greeks"] = _greeks_table(chain, chain["spot"], r, chain.get("dividend_yield", q_div))
+    # Optional, non-blocking IV regime, 25d skew, and fixed-fractional sizing
+    iv_regime = None
+    try:
+        iv_regime = risk_and_iv.vix_iv_regime(vix, vix_daily)
+        if options_block and options_block.get("greeks"):
+            iv_regime["skew_25d"] = risk_and_iv.option_skew_25d(options_block["greeks"])
+    except Exception as exc:
+        log.debug("optional iv_regime skipped: %s", exc)
+    try:
+        m4 = (four["steps"][3].get("metrics") or {})
+        prem4 = finite(m4.get("premium"), None)
+        delta4 = finite(m4.get("atm_delta"), 0.5) or 0.5
+        risk_pts4 = finite(((m4.get("intraday") or {}).get("risk_pts")), 0.0) or 0.0
+        if prem4 and prem4 > 0 and risk_pts4 > 0:
+            est_stop_prem = max(0.05, prem4 - risk_pts4 * delta4)
+            m4["risk_sizing"] = risk_and_iv.position_sizing(
+                capital=float(settings.get("paper_starting_capital", 500000.0)),
+                risk_pct=float(settings.get("risk_per_trade_pct", 1.0)),
+                entry_premium=prem4,
+                stop_premium=est_stop_prem,
+                lot_size=lot,
+                daily_max_loss_pct=float(settings.get("daily_max_loss_pct", 2.0)),
+                max_lots_cap=int(settings.get("max_order_lots", 200)),
+            )
+    except Exception as exc:
+        log.debug("optional risk_sizing skipped: %s", exc)
+
     return {
         "symbol": symbol, "name": constants.SYMBOLS[symbol]["name"], "computed_at": now.isoformat(), "ltp": ltp,
         "quote": quote, "trade_session": trade_session.isoformat(), "prev_session": prev,
@@ -252,7 +279,7 @@ def full_analysis(symbol: str, quote: dict, intraday: pd.DataFrame, intraday_lon
                    "nearest_resistance": min(resistances, key=lambda z: z["mid"]) if resistances else None},
         "volatility": {"atr14_daily": atr_d, "atr14_5m": atr5, "atr_pct_daily": safe_div(atr_d, ltp, 0.0) * 100,
                        "realized_pct": rv_pct, "garch": garch, "garch_range_pts": garch_range, "vix": vix_block,
-                       "sigma_used_pct": sigma * 100, "sigma_source": sigma_src},
+                       "sigma_used_pct": sigma * 100, "sigma_source": sigma_src, "iv_regime": iv_regime},
         "probabilities": {"horizon": horizon_label, "minutes": mins, "range_1sigma": [lo1, hi1],
                           "p_close_above_pp": prob.prob_above(ltp, pp, sigma, T),
                           "p_touch_r1": prob.touch_probability(ltp, pivots["classic"]["R1"], sigma, T),

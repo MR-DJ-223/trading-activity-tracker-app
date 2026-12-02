@@ -337,7 +337,9 @@ def _unavailable_chain(symbol: str, note: str, spot: Optional[float] = None) -> 
 
 def enrich_chain(raw: dict, symbol: str, spot_hint: Optional[float] = None, dividend_yield: float = 0.012,
                  now: Optional[datetime] = None) -> dict:
-    rows = [dict(r) for r in (raw.get("strikes") or [])]
+    rows = [dict(r, ce=dict(r["ce"]) if isinstance(r.get("ce"), dict) else r.get("ce"),
+                 pe=dict(r["pe"]) if isinstance(r.get("pe"), dict) else r.get("pe"))
+            for r in (raw.get("strikes") or [])]
     spot = finite(raw.get("spot"), None) or finite(spot_hint, None)
     if not rows or not spot:
         return _unavailable_chain(symbol, "Option chain unavailable from %s" % raw.get("source", "provider"), spot)

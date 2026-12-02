@@ -283,7 +283,11 @@ def run(intraday: pd.DataFrame, intraday_long: Optional[pd.DataFrame], daily: Op
     enabled = {a: bool(settings.get("algo_on_%d" % a, True)) for a in range(1, 8)}
     min_score = float(settings.get("min_consensus_score", 2))
     calib = calibrate(intraday_long, weights, enabled, 6, min_score) if intraday_long is not None else {"available": False}
-    used = adaptive_weights(calib, weights) if settings.get("algo_weight_mode") == "adaptive" else weights
+    if settings.get("algo_weight_mode") == "adaptive" and calib.get("available"):
+        used = adaptive_weights(calib, weights)
+        calib = calibrate(intraday_long, used, enabled, 6, min_score)
+    else:
+        used = weights
     frame = compute_signal_frame(intraday) if len(intraday) else {"signals": {a: np.zeros(0, int) for a in range(1, 8)}, "series": {}}
     items = _algo_items(frame, intraday, used, enabled) if len(intraday) else []
     cons = consensus(items, min_score) if items else {"verdict": VERDICTS[2], "scaled_score": 0.0, "confidence": 0.0}

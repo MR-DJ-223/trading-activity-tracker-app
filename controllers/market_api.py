@@ -7,6 +7,7 @@ from security.api_enhanced_logger import api_enhanced_logger, track_activity
 from security.auth_required import current_user, permission_required, session_or_api_key_required
 from service import (config_service, market_calendar, market_data_service, prediction_journal_service,
                      refresh_service, sentiment_service)
+from util.request_util import int_arg
 from util.time_util import now_ist
 
 market_api = Blueprint("market_api", __name__)
@@ -122,7 +123,7 @@ def chain(symbol: str):
     q = market_data_service.get_quote(sym) or {}
     c = market_data_service.get_option_chain(sym, request.args.get("expiry") or None, spot_hint=q.get("ltp"),
                                              dividend_yield=(q.get("dy") or 1.2) / 100.0, fetched_by=current_user() or "api")
-    keep = int(request.args.get("width") or 15)
+    keep = int_arg(request.args.get("width"), 15, 1, 50)
     if c.get("available"):
         step = c.get("strike_step") or 50
         c = dict(c, strikes=[x for x in c["strikes"] if abs(x["strike"] - c["atm_strike"]) <= keep * step + 1e-6])

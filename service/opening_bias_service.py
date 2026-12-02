@@ -101,18 +101,8 @@ def build_gap_dataset(target: pd.DataFrame, feeds: Dict[str, pd.DataFrame], kind
     Xh, yh, dates_h = (X[:-1], y[:-1], t_dates[:-1]) if live else (X, y, t_dates)
     ok = np.isfinite(Xh).all(axis=1) & np.isfinite(yh)
     Xh, yh, dates_h = Xh[ok], yh[ok], dates_h[ok]
-    # robust winsorisation (6 x MAD) so crashes do not dominate the fit
-    if len(yh) > 50:
-        med = np.median(Xh, axis=0)
-        mad = np.median(np.abs(Xh - med), axis=0) * 1.4826
-        mad = np.where(mad > 1e-12, mad, np.std(Xh, axis=0) + 1e-12)
-        lo, hi = med - 6 * mad, med + 6 * mad
-        Xh = np.clip(Xh, lo, hi)
-        if x_live is not None:
-            x_live = np.clip(np.nan_to_num(x_live), lo, hi)
-        ym, ys = np.median(yh), np.median(np.abs(yh - np.median(yh))) * 1.4826
-        if ys > 0:
-            yh = np.clip(yh, ym - 6 * ys, ym + 6 * ys)
+    if x_live is not None:
+        x_live = np.nan_to_num(x_live)
     return {"X": Xh, "y": yh, "names": names, "x_live": x_live, "dates": [str(d) for d in dates_h]}
 
 
@@ -128,12 +118,15 @@ def regression_component(target_daily: pd.DataFrame, global_hist: Dict[str, dict
     ds = build_gap_dataset(target_daily, feeds, kinds, live_target)
     if len(ds["y"]) < 300 or ds["x_live"] is None:
         return {"available": False, "reason": "not enough aligned history (%d rows)" % len(ds["y"])}
-    wf = stats_models.walk_forward_ridge(ds["X"], ds["y"], min_train=250, refit_every=21, max_train=1000)
+    wf = stats_models.walk_forward_ridge(ds["X"], ds["y"], min_train=250, refit_every=21, max_train=1000, winsor_mad=6.0)
     metrics = stats_models.regression_metrics(wf["pred"], ds["y"], wf["sigma"], flat=flat_threshold)
     model = wf["model"]
-    mu = float(stats_models.ridge_predict(model, ds["x_live"][None, :])[0])
+    x_live = ds["x_live"]
+    if model and "clip_lo" in model and "clip_hi" in model:
+        x_live = np.clip(x_live, model["clip_lo"], model["clip_hi"])
+    mu = float(stats_models.ridge_predict(model, x_live[None, :])[0])
     sigma = max(metrics.get("rmse") or model["resid_sd"], 1e-4)
-    z = (ds["x_live"] - model["mu"]) / model["sd"]
+    z = (x_live - model["mu"]) / model["sd"]
     contrib = [{"key": k, "label": FEATURE_LABELS.get(k, k), "value_pct": float(v * 100.0), "coef": float(c),
                 "unit": "ratio" if k == "OWN_CLV" else "pct", "contribution_pct": float(c * zz * 100.0)}
                for k, v, c, zz in zip(ds["names"], ds["x_live"], model["coef"], z)]
